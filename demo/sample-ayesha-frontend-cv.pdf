@@ -1,0 +1,44 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 686 >>
+stream
+BT
+/F1 11 Tf
+50 750 Td
+15 TL
+(AYESHA TARIQ - B.S. Computer Science, University of Lahore) Tj
+T* (Email: ayesha.tariq@student.uol.edu.pk | Lahore, Pakistan) Tj
+T* (SUMMARY: Frontend & Full-Stack Student Developer focused on accessible React and Next.js web apps.) Tj
+T* (SKILLS: JavaScript, TypeScript, React, Next.js, HTML, CSS, SQL) Tj
+T* (PROJECTS:) Tj
+T* (1. UOL Computing Society Portal - Built responsive event and registration portal with React, TypeScript, HTML, and CSS.) Tj
+T* (2. Campus Timetable Planner - Implemented interactive JavaScript and Next.js schedule builder with local persistence.) Tj
+T* (EXPERIENCE: Peer Web Mentor at UOL ACM Chapter \(2024 - Present\).) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000978 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1048
+%%EOF

@@ -1,0 +1,357 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Designation {
+  STUDENT
+  FACULTY
+}
+
+enum Proficiency {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum SkillEvidenceStatus {
+  STRONG_EVIDENCE
+  PARTIALLY_SUPPORTED
+  NOT_YET_VERIFIED
+  INSUFFICIENT_EVIDENCE
+  INCONSISTENT
+}
+
+enum PortfolioPlatform {
+  GITHUB
+  PORTFOLIO
+  BEHANCE
+  DRIBBBLE
+  LINKEDIN
+  DEMO
+  OTHER
+}
+
+enum InspectionStatus {
+  INSPECTED
+  UNAVAILABLE
+  UNINSPECTED
+  BLOCKED
+}
+
+enum EvidenceCategory {
+  SUPPORTED
+  PARTIALLY_SUPPORTED
+  INSUFFICIENT_EVIDENCE
+  INCONSISTENT
+  UNABLE_TO_VERIFY
+}
+
+enum AvailabilityState {
+  AVAILABLE
+  BUSY
+  UNAVAILABLE
+}
+
+enum ContactMethod {
+  EMAIL
+  PHONE
+  PORTFOLIO
+  OTHER
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CLOSED
+}
+
+model User {
+  id                  String              @id @default(cuid())
+  email               String              @unique
+  passwordHash        String
+  fullName            String
+  avatarUrl           String?
+  department          String
+  designation         Designation         @default(STUDENT)
+  bio                 String              @default("")
+  emailVerifiedAt     DateTime?
+  onboardingCompleted Boolean             @default(false)
+  overallScore        Float               @default(0)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  verificationCodes   VerificationCode[]
+  sessions            Session[]
+  userSkills          UserSkill[]
+  portfolioLinks      PortfolioLink[]
+  cvDocuments         CVDocument[]
+  cvAssessments       CVAssessment[]
+  evidenceItems       EvidenceItem[]
+  tasksCreated        Task[]              @relation("TaskCreator")
+  matchResults        MatchResult[]       @relation("MatchedProvider")
+  availability        Availability?
+  contactPreference   ContactPreference?
+  feedbackReceived    ProjectFeedback[]   @relation("FeedbackProvider")
+  feedbackGiven       ProjectFeedback[]   @relation("FeedbackAuthor")
+  notifications       Notification[]
+}
+
+model VerificationCode {
+  id         String    @id @default(cuid())
+  userId     String
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Skill {
+  id                 String              @id @default(cuid())
+  name               String              @unique
+  slug               String              @unique
+  category           String
+  createdAt          DateTime            @default(now())
+
+  userSkills         UserSkill[]
+  taskRequiredSkills TaskRequiredSkill[]
+}
+
+model UserSkill {
+  id                 String              @id @default(cuid())
+  userId             String
+  skillId            String
+  proficiency        Proficiency
+  experienceDesc     String              @default("")
+  relatedLinksJson   String              @default("[]")
+  evidenceStatus     SkillEvidenceStatus @default(NOT_YET_VERIFIED)
+  skillScore         Float               @default(0)
+  scoreBreakdownJson String              @default("{}")
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill              Skill               @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  evidenceItems      EvidenceItem[]
+
+  @@unique([userId, skillId])
+  @@index([skillId, skillScore])
+}
+
+model PortfolioLink {
+  id                 String            @id @default(cuid())
+  userId             String
+  url                String
+  title              String
+  platform           PortfolioPlatform @default(OTHER)
+  inspectionStatus   InspectionStatus  @default(UNINSPECTED)
+  extractedSummary   String            @default("")
+  detectedSkillsJson String            @default("[]")
+  lastInspectedAt    DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  evidenceItems      EvidenceItem[]
+
+  @@index([userId])
+}
+
+model CVDocument {
+  id               String         @id @default(cuid())
+  userId           String
+  originalName     String
+  storagePath      String
+  mimeType         String
+  sizeBytes        Int
+  extractedText    String         @default("")
+  extractionStatus String         @default("EXTRACTED")
+  uploadedAt       DateTime       @default(now())
+
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessments      CVAssessment[]
+
+  @@index([userId])
+}
+
+model CVAssessment {
+  id                     String         @id @default(cuid())
+  userId                 String
+  cvDocumentId           String
+  providerUsed           String
+  status                 String
+  overallSummary         String
+  extractedSkillsJson    String         @default("[]")
+  extractedProjectsJson  String         @default("[]")
+  extractedEducationJson String         @default("[]")
+  rawJson                String         @default("{}")
+  createdAt              DateTime       @default(now())
+
+  user                   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cvDocument             CVDocument     @relation(fields: [cvDocumentId], references: [id], onDelete: Cascade)
+  evidenceItems          EvidenceItem[]
+
+  @@index([userId])
+}
+
+model EvidenceItem {
+  id              String           @id @default(cuid())
+  userId          String
+  assessmentId    String?
+  userSkillId     String?
+  portfolioLinkId String?
+  claimText       String
+  category        EvidenceCategory
+  rationale       String
+  sourceType      String           @default("CV")
+  createdAt       DateTime         @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment      CVAssessment?    @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
+  userSkill       UserSkill?       @relation(fields: [userSkillId], references: [id], onDelete: SetNull)
+  portfolioLink   PortfolioLink?   @relation(fields: [portfolioLinkId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+}
+
+model Task {
+  id                    String              @id @default(cuid())
+  creatorId             String
+  title                 String
+  description           String
+  deliverables          String              @default("")
+  deadline              DateTime
+  availabilityPref      String              @default("AVAILABLE")
+  contactPref           ContactMethod       @default(EMAIL)
+  status                TaskStatus          @default(OPEN)
+  aiExtractedSkillsJson String              @default("[]")
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  creator               User                @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  requiredSkills        TaskRequiredSkill[]
+  matchResults          MatchResult[]
+  feedback              ProjectFeedback[]
+
+  @@index([creatorId])
+  @@index([status])
+}
+
+model TaskRequiredSkill {
+  id             String      @id @default(cuid())
+  taskId         String
+  skillId        String
+  minProficiency Proficiency @default(INTERMEDIATE)
+
+  task           Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  skill          Skill       @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, skillId])
+}
+
+model MatchResult {
+  id                     String   @id @default(cuid())
+  taskId                 String
+  providerId             String
+  matchScore             Float
+  skillMatchScore        Float
+  portfolioEvidenceScore Float
+  cvEvidenceScore        Float
+  feedbackScore          Float
+  availabilityScore      Float
+  hasFeedback            Boolean  @default(false)
+  explanation            String
+  matchedSkillsJson      String   @default("[]")
+  missingSkillsJson      String   @default("[]")
+  providerUsed           String   @default("deterministic")
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  task                   Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  provider               User     @relation("MatchedProvider", fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, providerId])
+  @@index([taskId, matchScore])
+}
+
+model Availability {
+  id                String            @id @default(cuid())
+  userId            String            @unique
+  status            AvailabilityState @default(AVAILABLE)
+  availableDaysJson String            @default("[]")
+  timeSlots         String            @default("")
+  responseTime      String            @default("Within 24 hours")
+  preferredDuration String            @default("1-2 weeks")
+  isVisible         Boolean           @default(true)
+  updatedAt         DateTime          @updatedAt
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ContactPreference {
+  id                  String        @id @default(cuid())
+  userId              String        @unique
+  preferredMethod     ContactMethod @default(EMAIL)
+  showEmail           Boolean       @default(false)
+  showPhone           Boolean       @default(false)
+  phone               String        @default("")
+  showPortfolio       Boolean       @default(true)
+  portfolioContactUrl String        @default("")
+  showOther           Boolean       @default(false)
+  otherContact        String        @default("")
+  updatedAt           DateTime      @updatedAt
+
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProjectFeedback {
+  id         String   @id @default(cuid())
+  taskId     String?
+  providerId String
+  authorId   String
+  rating     Int
+  comment    String
+  createdAt  DateTime @default(now())
+
+  task       Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  provider   User     @relation("FeedbackProvider", fields: [providerId], references: [id], onDelete: Cascade)
+  author     User     @relation("FeedbackAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([providerId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
