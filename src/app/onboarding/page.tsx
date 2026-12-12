@@ -609,7 +609,7 @@ export default function OnboardingPage() {
                   <span className="text-[14px] font-semibold text-[#202B33]">
                     {uploadingCv
                       ? "Extracting text & running CV Analysis AI Agent..."
-                      : "Upload CV (PDF or DOCX, max 5 MB)"}
+                      : "Upload CV (PDF or DOCX, max 4 MB)"}
                   </span>
                   <span className="mt-1 text-[12px] text-[#667784]">
                     Stored privately. Never exposed publicly.

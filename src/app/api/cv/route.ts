@@ -1,6 +1,3 @@
-import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +5,42 @@ import { validateCvUpload } from "@/lib/security";
 import { extractTextFromCvBuffer } from "@/lib/cv-extractor";
 import { runCvAnalysisAgent } from "@/lib/ai/agents";
 import { recalculateUserRankings, safeParseArray } from "@/lib/ranking";
+import { removeCvFile, retrieveCvFile, storeCvFile } from "@/lib/cv-storage";
+
+export async function GET() {
+  const current = await getCurrentUser();
+  if (!current) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const latestCv = await prisma.cVDocument.findFirst({
+    where: { userId: current.id },
+    orderBy: { uploadedAt: "desc" },
+  });
+
+  if (!latestCv) {
+    return NextResponse.json({ error: "No CV uploaded." }, { status: 404 });
+  }
+
+  const file = await retrieveCvFile(latestCv.storagePath);
+  if (!file) {
+    return NextResponse.json({ error: "Stored CV file not found." }, { status: 404 });
+  }
+
+  const headers = new Headers();
+  headers.set("Content-Type", file.contentType || latestCv.mimeType);
+  headers.set(
+    "Content-Disposition",
+    `attachment; filename="${latestCv.originalName.replace(/[^a-zA-Z0-9._-]/g, "_")}"`
+  );
+  headers.set("Cache-Control", "no-store");
+
+  if (file.stream) {
+    return new NextResponse(file.stream, { status: 200, headers });
+  }
+
+  return new NextResponse(new Uint8Array(file.buffer!), { status: 200, headers });
+}
 
 export async function POST(req: Request) {
   const current = await getCurrentUser();
@@ -28,11 +61,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: validation.reason }, { status: 400 });
     }
 
-    const storageDir = path.resolve(process.cwd(), "storage", "cvs");
-    fs.mkdirSync(storageDir, { recursive: true });
-    const safeFileName = `${current.id}-${crypto.randomUUID()}.${validation.kind}`;
-    const relativePath = path.join("storage", "cvs", safeFileName);
-    fs.writeFileSync(path.resolve(process.cwd(), relativePath), buffer);
+    const mimeType =
+      validation.kind === "pdf"
+        ? "application/pdf"
+        : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    const storagePath = await storeCvFile({
+      userId: current.id,
+      kind: validation.kind,
+      mimeType,
+      buffer,
+    });
 
     const extracted = await extractTextFromCvBuffer(buffer, validation.kind);
 
@@ -40,11 +79,8 @@ export async function POST(req: Request) {
       data: {
         userId: current.id,
         originalName: file.name.slice(0, 140),
-        storagePath: relativePath,
-        mimeType:
-          validation.kind === "pdf"
-            ? "application/pdf"
-            : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        storagePath,
+        mimeType,
         sizeBytes: buffer.length,
         extractedText: extracted.text,
         extractionStatus: extracted.status,
@@ -92,7 +128,6 @@ export async function POST(req: Request) {
       knownSkillNames: knownSkills.map((s) => s.name),
     });
 
-    // Replace previous evidence items linked to older CV assessments cleanly
     await prisma.evidenceItem.deleteMany({
       where: { userId: current.id, sourceType: { in: ["CV", "COMBINED"] } },
     });
@@ -175,10 +210,7 @@ export async function DELETE() {
 
   const docs = await prisma.cVDocument.findMany({ where: { userId: current.id } });
   for (const doc of docs) {
-    const absPath = path.resolve(process.cwd(), doc.storagePath);
-    if (absPath.startsWith(path.resolve(process.cwd(), "storage")) && fs.existsSync(absPath)) {
-      fs.unlinkSync(absPath);
-    }
+    await removeCvFile(doc.storagePath);
   }
 
   await prisma.evidenceItem.deleteMany({ where: { userId: current.id } });

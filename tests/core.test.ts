@@ -14,6 +14,11 @@ import {
   validateSafePublicUrl,
 } from "../src/lib/security";
 import { extractTextFromCvBuffer } from "../src/lib/cv-extractor";
+import {
+  removeCvFile,
+  retrieveCvFile,
+  storeCvFile,
+} from "../src/lib/cv-storage";
 
 test("UOL email validation accepts exact and subdomain UOL addresses", () => {
   assert.equal(validateUolEmail("ali@uol.edu.pk").valid, true);
@@ -111,4 +116,26 @@ test("Seeded sample PDF and DOCX CVs pass magic-byte validation and text extract
   assert.equal(docxExtracted.status, "EXTRACTED");
   assert.match(docxExtracted.text, /ZAINAB MANSOOR/i);
   assert.match(docxExtracted.text, /Figma/i);
+});
+
+test("CV upload enforces 4 MB Vercel request limit and storage roundtrip works", async () => {
+  const oversized = Buffer.alloc(4 * 1024 * 1024 + 1);
+  oversized.write("%PDF-", 0, "ascii");
+  const check = validateCvUpload("large.pdf", "application/pdf", oversized);
+  assert.equal(check.valid, false);
+
+  const sampleBuf = fs.readFileSync(
+    path.join(process.cwd(), "demo", "sample-ayesha-frontend-cv.pdf")
+  );
+  const storedPath = await storeCvFile({
+    userId: "test-user",
+    kind: "pdf",
+    mimeType: "application/pdf",
+    buffer: sampleBuf,
+  });
+  const retrieved = await retrieveCvFile(storedPath);
+  assert.ok(retrieved?.buffer && retrieved.buffer.length === sampleBuf.length);
+  await removeCvFile(storedPath);
+  const afterDelete = await retrieveCvFile(storedPath);
+  assert.equal(afterDelete, null);
 });

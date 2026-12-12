@@ -142,19 +142,19 @@ export function sanitizeContactDetails(
 }
 
 /**
- * Validates uploaded CV magic bytes and file constraints (PDF / DOCX <= 5 MB).
+ * Validates uploaded CV magic bytes and file constraints (PDF / DOCX <= 4 MB for Vercel request limits).
  */
 export function validateCvUpload(
   fileName: string,
   mimeType: string,
   buffer: Buffer
 ): { valid: true; kind: "pdf" | "docx" } | { valid: false; reason: string } {
-  const MAX_SIZE = 5 * 1024 * 1024;
+  const MAX_SIZE = 4 * 1024 * 1024;
   if (buffer.length === 0) {
     return { valid: false, reason: "Uploaded file is empty." };
   }
   if (buffer.length > MAX_SIZE) {
-    return { valid: false, reason: "CV file must be 5 MB or smaller." };
+    return { valid: false, reason: "CV file must be 4 MB or smaller." };
   }
 
   const lower = fileName.toLowerCase();

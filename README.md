@@ -12,25 +12,27 @@ SkillBridge enables University of Lahore students and faculty (`@uol.edu.pk` and
 
 ## Tech Stack
 - **Frontend & Backend:** Next.js 15 (App Router, TypeScript), Tailwind CSS
-- **Database:** SQLite via Prisma ORM (`prisma/schema.prisma`)
-- **Validation & Security:** Zod, `crypto.scrypt` password hashing, `HttpOnly` cookie sessions, SSRF-hardened URL inspection, private local CV storage (`storage/cvs/`)
+- **Database:** PostgreSQL via Prisma ORM (`prisma/schema.prisma`)
+- **CV Storage:** Vercel Blob (`@vercel/blob`, private access) in production; local `storage/cvs/` fallback in development
+- **Validation & Security:** Zod, `crypto.scrypt` password hashing, `HttpOnly` cookie sessions, SSRF-hardened URL inspection
 - **Document Extraction:** `pdf-parse` (PDF) and `mammoth` (DOCX)
 - **AI Abstraction:** Server-only `src/lib/ai/provider.ts` (xAI Grok + optional Gemini fallback)
 
-## Windows Local Setup
+## Local Setup (PostgreSQL)
 1. **Install dependencies** (in PowerShell, use `npm.cmd` if `.ps1` script execution is restricted):
    ```powershell
    npm.cmd install
    ```
 2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and fill in your secrets (`DATABASE_URL`, `SESSION_SECRET`, optional `XAI_API_KEY` from `console.x.ai` or `GROK_API_KEY`, optional `GEMINI_API_KEY`, optional SMTP credentials):
+   Copy `.env.example` to `.env` and set your PostgreSQL `DATABASE_URL`, `SESSION_SECRET`, optional `XAI_API_KEY` (or `GROK_API_KEY`), optional `GEMINI_API_KEY`, and optional SMTP credentials:
    ```powershell
    Copy-Item .env.example .env
    ```
    > **AI Providers:** SkillBridge runs Grok (`XAI_API_KEY` / `GROK_API_KEY`) as primary and Google Gemini (`GEMINI_API_KEY` / `GEMINI_API_KEY_2`) as secondary fallback on the server (`src/lib/ai/provider.ts`). If keys are missing, invalid, or lack quota/billing, CV analysis and task matching fall back cleanly to deterministic scoring so all core workflows stay usable.
-3. **Initialize SQLite database and generate Prisma client:**
+3. **Apply PostgreSQL migrations and generate Prisma client:**
    ```powershell
-   node node_modules/prisma/build/index.js migrate dev --name init
+   npx.cmd prisma migrate deploy
+   npx.cmd prisma generate
    ```
 4. **Seed realistic fictional UOL demo data & sample CVs:**
    ```powershell
@@ -41,6 +43,18 @@ SkillBridge enables University of Lahore students and faculty (`@uol.edu.pk` and
    npm.cmd run dev
    ```
    Open [http://localhost:3000](http://localhost:3000).
+
+## Vercel Production Deployment
+1. **Provision Storage in Vercel:**
+   - **Prisma Postgres:** Connect a Prisma Postgres database to the project (`DATABASE_URL`).
+   - **Vercel Blob:** Create a Blob store (`BLOB_READ_WRITE_TOKEN`) for private CV uploads (max 4 MB per file).
+2. **Configure Environment Variables in Vercel:**
+   - `DATABASE_URL`, `SESSION_SECRET`, `BLOB_READ_WRITE_TOKEN`, `APP_URL`
+   - `XAI_API_KEY` (or `GROK_API_KEY`), `XAI_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (recommended for production email verification)
+3. **Build & Migrate Command:**
+   - [vercel.json](vercel.json) runs `npm run vercel-build` (`prisma generate && prisma migrate deploy && next build`).
+   - Never run `prisma migrate dev` against production. To seed demo accounts once after deployment, run `npm.cmd run db:seed` against your target `DATABASE_URL`.
 
 ## Demo Accounts & Sample Files
 All seeded accounts are clearly fictional UOL demonstration profiles using password **`DemoUser@2026`**:

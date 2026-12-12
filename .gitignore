@@ -20,6 +20,7 @@
 # Environment variables (never commit secrets)
 .env
 .env*.local
+.vercel
 
 # Debug & OS files
 npm-debug.log*

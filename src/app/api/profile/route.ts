@@ -1,10 +1,9 @@
-import fs from "node:fs";
-import path from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { destroyCurrentSession, getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recalculateUserRankings } from "@/lib/ranking";
+import { removeCvFile } from "@/lib/cv-storage";
 
 const UpdateProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(100).optional(),
@@ -114,10 +113,7 @@ export async function DELETE() {
   });
 
   for (const doc of docs) {
-    const absPath = path.resolve(process.cwd(), doc.storagePath);
-    if (absPath.startsWith(path.resolve(process.cwd(), "storage")) && fs.existsSync(absPath)) {
-      fs.unlinkSync(absPath);
-    }
+    await removeCvFile(doc.storagePath);
   }
 
   await destroyCurrentSession();

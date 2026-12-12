@@ -635,25 +635,33 @@ export default function SettingsPage() {
             </div>
 
             {latestCv && (
-              <div className="flex items-center justify-between rounded-md border border-[#DCE4E9] bg-[#F4F7F9] px-3.5 py-2.5 text-[13px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#DCE4E9] bg-[#F4F7F9] px-3.5 py-2.5 text-[13px]">
                 <span>
                   Current CV: <strong>{latestCv.originalName}</strong> (
                   {Math.round(latestCv.sizeBytes / 1024)} KB)
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteCv(true)}
-                  className="text-[12px] font-medium text-[#C44D4D] hover:underline"
-                >
-                  Remove CV
-                </button>
+                <div className="flex items-center gap-3">
+                  <a
+                    href="/api/cv"
+                    className="text-[12px] font-medium text-[#176B87] hover:underline"
+                  >
+                    Download CV
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteCv(true)}
+                    className="text-[12px] font-medium text-[#C44D4D] hover:underline"
+                  >
+                    Remove CV
+                  </button>
+                </div>
               </div>
             )}
 
             <label className="flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-[#527C96] bg-[#F4F7F9] p-5 text-center hover:bg-[#D9EEF2]/30">
               <FileUp className="mb-1.5 h-5 w-5 text-[#176B87]" />
               <span className="text-[13.5px] font-semibold text-[#202B33]">
-                {uploadingCv ? "Analyzing CV..." : "Upload or Replace CV (PDF / DOCX)"}
+                {uploadingCv ? "Analyzing CV..." : "Upload or Replace CV (PDF / DOCX, max 4 MB)"}
               </span>
               <input
                 type="file"
